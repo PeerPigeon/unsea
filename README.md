@@ -1,6 +1,8 @@
 # Unsea
 
-> Platform-agnostic cryptographic utility toolkit for ephemeral identity, secure messaging, and portable key management — built on WebCrypto + noble-curves.
+> Cryptographic toolkit for identity, signing, encryption and portable key management, for Node.js and
+> browsers. P-256 keys with post-quantum hybrids (ML-DSA-65, ML-KEM-768), built on WebCrypto and noble;
+> it also works on plain-http pages, which have no WebCrypto.
 
 ```html
 <script type="module">
@@ -11,64 +13,20 @@
 </script>
 ```
 
-### Local Development
-
-```bash
-# Clone and setup
-git clone https://github.com/draeder/unsea.git
-cd unsea
-npm install
-
-# Setup development environment (configures git hooks, etc.)
-npm run ci:setup
-
-# Development server (for testing in browser)
-npm run dev
-# Opens comprehensive testing interface at http://localhost:5173/
-
-# Build the library
-npm run build
-
-# Run examples and tests
-npm run example
-npm test
-
-# Security audit
-npm run security:audit
-```
-
-### Contributing
-
-This project uses a comprehensive CI/CD pipeline to ensure code quality and security:
-
-- 🔍 **Automated Security Scanning**: Every commit is scanned for vulnerabilities
-- 🧪 **Multi-Platform Testing**: Tests run on Linux, Windows, and macOS
-- 🌐 **Browser Compatibility**: Automated browser testing with multiple engines
-- 📦 **Package Integrity**: Validates package installation and imports
-- **CodeQL Analysis**: Manual security scanning available with `npm run codeql:quick`
-- 👥 **Required Reviews**: All changes must be reviewed before merging
-
-See [CI/CD Documentation](.github/CICD_README.md) for detailed information.
-
----ity toolkit for ephemeral identity, secure messaging, and portable key management — built on WebCrypto + noble-curves.
-
 ## 🔐 Features
 
-- 🔑 Deterministic or random P-256 keypair generation
-- #️⃣ SHA-256 hashing for text and binary input with hex, base64url, or byte output
-- ✍️ Message signing and verification (ECDSA)
-- 🔒 Message encryption and decryption (ECDH + AES-GCM)
-- 📦 Encrypted message metadata: sender pubkey and timestamp
-- 🔁 Export/import keys to JWK and PEM formats (PKCS#8 compliant)
-- 💾 Encrypted IndexedDB persistence with password protection
-- ⛏️ Proof-of-work generation and verification (SHA-256 based mining)
-- 📝 Signed proof-of-work with cryptographic attestation
-- 🛡️ Enhanced security: input validation, constant-time operations, proper error handling
-- 📦 Bundled with Vite for optimal performance and security
-- ⚙️ One ES module (.mjs) for Node.js and browsers
-- 🌐 Cross-platform: Works seamlessly in Node.js 20+ and modern browsers
-
----
+- 🔑 Random key pairs, or pairs derived from a passphrase and a per-user salt: P-256 signing (`pub`/`priv`)
+  and encryption (`epub`/`epriv`) keys, plus post-quantum ML-DSA-65 (`qpub`/`qpriv`) and ML-KEM-768
+  (`kpub`/`kpriv`) keys, always used together with the P-256 ones
+- #️⃣ SHA-256 hashing for text and binary input, with hex, base64url or byte output
+- ✍️ Signing and verification: ECDSA, or hybrid ECDSA + ML-DSA when the pair has post-quantum keys
+- 🔒 Encryption and decryption (ECDH, plus ML-KEM when the recipient has a `kpub`; HKDF-SHA256 and AES-GCM),
+  with the sender's key and a timestamp authenticated
+- 💬 Sender-to-receiver encryption for private chat between known keys
+- 🔁 Export and import of private keys as JWK and PEM (PKCS#8)
+- 💾 Password-encrypted key storage in IndexedDB and sessionStorage (Argon2id, then AES-256-GCM)
+- ⛏️ Proof of work, plain or signed
+- ⚙️ One ES module (`dist/unsea.mjs`) for Node.js 20+ and modern browsers
 
 ## 📦 Installation
 
@@ -76,82 +34,16 @@ See [CI/CD Documentation](.github/CICD_README.md) for detailed information.
 npm install unsea
 ```
 
-Or import directly from a CDN:
+Or import it from a CDN:
 
 ```html
 <script type="module">
 	import * as unsea from "https://esm.sh/unsea/dist/unsea.mjs";
-
-	const keys = await unsea.generateRandomPair();
-	console.log(keys);
+	// or "https://cdn.jsdelivr.net/npm/unsea/dist/unsea.mjs"
 </script>
 ```
 
-or from jsDelivr:
-
-```html
-<script type="module">
-	import * as unsea from "https://cdn.jsdelivr.net/npm/unsea/dist/unsea.mjs";
-</script>
-```
-
-Unsea is an ES module only: use `import`, in a `<script type="module">` on a page.
-
----
-
-## Build Architecture
-
-Unsea is built with Vite into one ES module:
-
-| Format     | File             | Environment              | Usage                            |
-| ---------- | ---------------- | ------------------------ | -------------------------------- |
-| ES Modules | `dist/unsea.mjs` | Modern Node.js, browsers | `import * as unsea from 'unsea'` |
-
-### Benefits of Bundled Approach
-
-- 🚀 **Faster loading** - No dynamic imports at runtime
-- 🔒 **Better security** - All dependencies statically analyzed
-- 📦 **Smaller bundles** - Tree-shaking removes unused code
-- ⚡ **Reliable** - No network dependencies or import failures
-- 🌐 **Universal** - Works consistently across all environments
-
-### Development Mode
-
-For development and testing, you can use the built-in development server:
-
-```bash
-npm run dev
-```
-
-This starts a Vite development server with:
-
-- 🔄 **Hot reload** - Automatic updates when source code changes
-- 🧪 **Comprehensive testing interface** - Access directly at `http://localhost:5173/`
-- 🐛 **Source maps** - Debug directly in the original source code
-- ⚡ **Fast compilation** - Near-instant updates during development
-- 🌐 **Global API access** - All functions available via `window.unsea` for console debugging
-
-The comprehensive testing interface includes 8 complete test suites: cryptographic tests, session storage, key derivation, and more - all using the bundled library for production-accurate testing.
-
----
-
-## 🚀 Quick Start
-
-```bash
-# Install the package
-npm install unsea
-
-# Build the library
-npm run build
-
-# Run the example
-npm run example
-
-# Run tests
-npm test
-```
-
----
+Unsea is an ES module only: use `import` (in Node.js, or in a `<script type="module">` on a page).
 
 ## 🧪 Example Usage
 
@@ -160,87 +52,58 @@ import {
 	sha256,
 	generateRandomPair,
 	derivePair,
+	publicKeysOf,
 	signMessage,
 	verifyMessage,
 	encryptMessageWithMeta,
 	decryptMessageWithMeta,
-	encryptBySenderForReceiver,    // NEW: Private chat encryption
-	decryptBySenderForReceiver,    // NEW: Private chat decryption
-	exportToPEM,
-	importFromPEM,
-	exportToJWK,
-	importFromJWK,
-	saveKeys,
-	loadKeys,
-	clearKeys,
-	save, // Session storage
-	recall, // Session storage
-	clear, // Session storage
-	generateWork,
-	verifyWork,
-	generateSignedWork,
-	verifySignedWork,
 	getSecurityInfo,
 } from "unsea";
 
-const routingKey = await sha256("freertc:network:room");
+const routingKey = await sha256("freertc:network:room"); // hex
 
 const keys = await generateRandomPair();
-// OR
-const deterministicKeys = await derivePair(
+// or, the same keys every time from the same passphrase and salt:
+const derived = await derivePair(
 	"your-long-and-high-entropy-passphrase",
 	"alice" // per-user salt, such as the user's alias (required)
 );
 
-// Secure encrypted storage
-await saveKeys("default", keys, "your-strong-password");
-
 const msg = "Hello, Unsea!";
-const sig = await signMessage(msg, keys.priv);
-const valid = await verifyMessage(msg, sig, keys.pub);
+const sig = await signMessage(msg, keys); // hybrid: "pq1.<ECDSA>.<ML-DSA>"
+const valid = await verifyMessage(msg, sig, publicKeysOf(keys)); // true
 
-const encrypted = await encryptMessageWithMeta(msg, keys);
-const decrypted = await decryptMessageWithMeta(encrypted, keys.epriv);
+const encrypted = await encryptMessageWithMeta(msg, publicKeysOf(keys)); // anyone's public keys
+const decrypted = await decryptMessageWithMeta(encrypted, keys); // the recipient's whole pair
 
-// Get security information
-console.log(getSecurityInfo());
-
-console.log({ valid, decrypted });
+console.log({ valid, decrypted }, getSecurityInfo());
 ```
 
----
+`publicKeysOf(pair)` is what a pair can share: `pub`, `epub`, `qpub` and `kpub`.
 
 ## 💬 Private Chat Encryption
 
-For authenticated private messaging between known parties (baseline asymmetric encryption):
+For messages between two known keys:
 
 ```js
+import { generateRandomPair, encryptBySenderForReceiver, decryptBySenderForReceiver } from "unsea";
+
 const alice = await generateRandomPair();
 const bob = await generateRandomPair();
 
-// Alice encrypts for Bob using her private key + Bob's public key
-const encrypted = await encryptBySenderForReceiver(
-  'Secret message', 
-  alice.epriv, 
-  bob.epub
-);
+// Alice encrypts for Bob with her private key and Bob's public key
+const encrypted = await encryptBySenderForReceiver("Secret message", alice.epriv, bob.epub);
 
-// Bob decrypts using Alice's public key + his private key
-// (epriv1 + epub2 = epriv2 + epub1 - same shared secret)
-const decrypted = await decryptBySenderForReceiver(
-  encrypted, 
-  alice.epub, 
-  bob.epriv
-);
+// Bob decrypts with Alice's public key and his private key
+const decrypted = await decryptBySenderForReceiver(encrypted, alice.epub, bob.epriv);
 ```
 
-**Key differences:**
-- 🔒 **Authenticated**: Both parties know who sent/received the message
-- 🚀 **Deterministic**: Same shared secret for ongoing conversations
-- 💬 **Perfect for**: Private chat, secure messaging between known identities
-- 🆚 **vs encryptMessageWithMeta**: No ephemeral keys, no metadata, smaller payload
-
----
+- 🔒 **Authenticated**: only Alice's key could have made it, and only Bob's can open it
+- 🔁 **Direction-bound**: Alice → Bob and Bob → Alice use different keys
+- 🆚 **vs `encryptMessageWithMeta`**: no ephemeral key or metadata, so a smaller payload
+- ⚛️ Pass Bob's public keys as an object (`publicKeysOf(bob)`, with his `kpub`) instead of `bob.epub` and
+  the content stays post-quantum confidential; Bob then decrypts with his whole pair (`bob`, not
+  `bob.epriv`). The sender is still authenticated by P-256 only (see below)
 
 ## 🔁 Export / Import Keys
 
@@ -252,47 +115,9 @@ const jwk = await exportToJWK(keys.priv);
 const restoredFromJwk = await importFromJWK(jwk);
 ```
 
----
+## 💾 Key Storage (Browser Only)
 
-## Session Storage (Browser Only)
-
-Similar to Gun's SEA `user.recall()` functionality - stores keypairs in browser session storage for persistence across page refreshes:
-
-```js
-// Generate keypairs
-const alice = await generateRandomPair();
-const bob = await generateRandomPair();
-
-// Save keypairs to session storage (browser only), encrypted with a password
-await save(alice, "alice", "alice-password");
-await save(bob, "bob", "bob-password");
-
-// Recall keypairs (like Gun's user.recall())
-const recalledAlice = await recall("alice", "alice-password"); // {pub, priv, ...} or null
-const recalledBob = await recall("bob", "bob-password");
-
-// Use recalled keypairs for crypto operations
-if (recalledAlice) {
-	const signature = await signMessage("hello", recalledAlice.priv);
-	const isValid = await verifyMessage("hello", signature, recalledAlice.pub);
-}
-
-// Clear session data
-clear("alice"); // Clear specific user
-clear(null); // Clear all UnSEA session data
-```
-
-**Features:**
-
-- ✅ Persists across page refreshes (until browser tab closes)
-- ✅ Encrypted with a password (PBKDF2-SHA256, 600,000 iterations, AES-GCM): sessionStorage is readable by every script on the page. Plain-text storage needs `{ allowUnencrypted: true }`
-- ✅ Browser-only (returns null in Node.js)
-- ✅ Validates keypair structure
-- ✅ Namespaced with `unsea.` prefix to avoid conflicts
-
----
-
-## 💾 Key Persistence (Browser Only)
+In IndexedDB, until it is cleared:
 
 ```js
 await saveKeys("profile1", keys, "your-strong-password");
@@ -300,101 +125,104 @@ const loaded = await loadKeys("profile1", "your-strong-password");
 await clearKeys("profile1");
 ```
 
----
+In sessionStorage, until the tab closes (like Gun SEA's `user.recall()`):
+
+```js
+await save(alice, "alice", "alice-password");
+const recalledAlice = await recall("alice", "alice-password"); // the pair, or null
+
+clear("alice"); // one alias
+clear(null); // every unsea.* entry
+```
+
+- Both need a password: records are sealed with Argon2id (19 MiB, 2 passes) and AES-256-GCM, because
+  any script on the page can read the browser's storage. Records written by 1.x and 2.x (PBKDF2) still open.
+- Unencrypted records must be asked for: `saveKeys("profile", keys, null, { allowUnencrypted: true })`,
+  and the same option on `loadKeys`, `save` and `recall`.
+- In Node.js, `save` and `recall` return `null`; `saveKeys` and `loadKeys` need IndexedDB.
+- To seal keys yourself, for any storage: `encryptWithPassword(value, password)` and
+  `decryptWithPassword(record, password)`.
 
 ## 🧩 Message Metadata Format
 
 ```json
 {
-	"v": 2,
+	"v": 3,
 	"ciphertext": "...",
 	"iv": "...",
-	"sender": "base64url(x.y)",
+	"sender": "...",
+	"kem": "...",
 	"timestamp": 1723981192738
 }
 ```
 
-The key comes from HKDF-SHA256 over the ECDH shared secret, bound to the sender's
-and the recipient's public keys, and `sender` and `timestamp` are authenticated as
-AES-GCM additional data: changing either makes decryption fail. Payloads without
-`v` come from unsea 1.x; they still decrypt, but their timestamp is not authenticated.
-
----
+The key comes from HKDF-SHA256 over the ECDH shared secret (and, in version 3, the ML-KEM one), bound
+to the sender's and the recipient's public keys. `sender` and `timestamp` are authenticated as AES-GCM
+additional data: changing either makes decryption fail. Encrypting to keys without a `kpub` gives version 2
+(no `kem`). Payloads without `v` come from unsea 1.x; they still decrypt, but their timestamp is not
+authenticated.
 
 ## ⛏️ Proof of Work
 
 ```js
-// Generate proof of work (for rate limiting, anti-spam, etc.)
+// For rate limiting, anti-spam, etc.
 const data = { challenge: "computational_proof", user: "alice" };
-const work = await generateWork(
-	data,
-	(difficulty = 4),
-	(maxIterations = 1000000)
-);
-console.log(work);
-// {
-//   data: '{"challenge":"computational_proof","user":"alice"}',
-//   nonce: 12847,
-//   hash: 'ABC123...',
-//   hashHex: '0000a1b2c3...',
-//   difficulty: 4,
-//   timestamp: 1723981192738,
-//   duration: 2341,
-//   hashRate: 5489
-// }
+const work = await generateWork(data, 4, 1_000_000); // difficulty, most iterations
+// { data, nonce, hash, hashHex: '0000a1b2c3...', difficulty: 4, timestamp, duration, hashRate }
 
-// Verify proof of work. The verifier sets the minimum difficulty (default 4);
-// the difficulty written in the proof is only what the prover claims.
+// The verifier sets the minimum difficulty (default 4); the difficulty in the proof is only what
+// the prover claims.
 const verification = await verifyWork(work, { minDifficulty: 4, maxAgeMs: 60_000 });
 console.log(verification.valid); // true
 
-// Generate signed proof of work (authenticated computational proof)
-const keys = await generateRandomPair();
-const signedWork = await generateSignedWork(data, keys.priv, (difficulty = 4));
-console.log(signedWork.signature);
-
-// Verify signed proof of work: the signature must cover this exact proof
+// Signed: the signature covers this exact proof
+const signedWork = await generateSignedWork(data, keys.priv, 4);
 const signedVerification = await verifySignedWork(signedWork, keys.pub, { minDifficulty: 4 });
 console.log(signedVerification.valid); // true
 ```
 
----
+## ⚛️ Post-Quantum Hybrid Keys
 
-## 📁 Project Structure
+A large quantum computer would break P-256: anyone holding a public key could work out its private key.
+Since 3.0 every key pair also carries post-quantum keys, always used together with the P-256 ones
+(hybrid), so a pair stays as strong as the stronger of the two.
 
-```
-unsea/
-├── src/
-│   └── index.js          # Main library source code
-├── dist/                 # Built library files (generated)
-│   └── unsea.mjs         # ES module
-├── example/
-│   ├── index.html        # Comprehensive browser testing interface
-│   └── example.js        # Node.js usage examples and demos
-├── test/
-│   └── test.js          # Comprehensive test suite
-├── vite.config.js        # Build configuration
-├── README.md
-├── SECURITY.md
-├── package.json
-└── LICENSE
+| Field | Algorithm | Stored as |
+| --- | --- | --- |
+| `qpub` / `qpriv` | ML-DSA-65 (FIPS 204) signing | public key / 32-byte seed |
+| `kpub` / `kpriv` | ML-KEM-768 (FIPS 203) encryption | public key / 64-byte seed |
+
+```js
+const older = upgradePair(oldPair); // same pub, adds post-quantum keys
+const p256Only = await generateRandomPair({ postQuantum: false });
 ```
 
-Run `npm run example` to see all features in action!
-
----
+- Signing with a pair that has `qpriv` gives a hybrid signature; signing with a private key string
+  (`keys.priv`) gives a plain ECDSA one.
+- Both halves sign a digest of both public keys with the message, so neither half can be reused alone
+  or paired with another key's half.
+- A verifier given `{ pub, qpub }` accepts only hybrid signatures, so a signer's post-quantum key cannot
+  be stripped. Given only `pub`, it accepts only plain ones.
+- Encrypting to keys with a `kpub` gives a version 3 payload, which only the whole pair (with `kpriv`)
+  decrypts; `epriv` alone is refused.
+- `encryptBySenderForReceiver` with a receiver `kpub` keeps the content post-quantum confidential, but
+  the sender is authenticated by P-256 only; sign the message with the sender's pair when the sender must
+  be post-quantum authenticated too.
 
 ## ⚙️ Internals
 
-- Uses static imports via vite for security and browser/Node compatibility
-- WebCrypto `subtle` for hashing + AES, or the same operations on `@noble/hashes` and `@noble/ciphers` where a page has no `crypto.subtle` (see below)
-- `@noble/curves/p256` for EC operations
-- Base64url encoding utilities for compact key/IV/sig serialization
-
+- Bundled by Vite into one module with static imports: nothing is fetched at run time
+- WebCrypto `subtle` for hashing, HKDF, PBKDF2 and AES-GCM where the page has it; `@noble/hashes` and
+  `@noble/ciphers` where it does not (below)
+- `@noble/curves` for P-256, `@noble/post-quantum` for ML-DSA and ML-KEM, `@noble/hashes` for Argon2id
+- Base64url for keys, IVs and signatures
 
 ### Pages without WebCrypto (plain http)
 
-Browsers give `crypto.subtle` only to secure pages: https, or localhost. A page opened at a plain-http address, such as a dev server reached by its LAN IP from a phone, has none. Unsea then runs SHA-256, HKDF, PBKDF2 and AES-GCM on noble instead, with the same results: what one side encrypts or seals, the other opens.
+Browsers give `crypto.subtle` only to secure pages: https, or localhost. A page opened at a plain-http
+address, such as a dev server reached by its LAN IP from a phone, has none. Unsea then runs SHA-256,
+HKDF, PBKDF2 and AES-GCM on noble instead, with the same results: what one side encrypts or seals, the
+other opens.
 
 Libraries built on unsea can use the same thing in place of `crypto.subtle`:
 
@@ -404,85 +232,23 @@ import { getSubtle, hasNativeSubtle } from 'unsea';
 const digest = await getSubtle().digest('SHA-256', bytes); // WebCrypto's own when there is one
 ```
 
-The stand-in covers SHA-256 digests, raw AES-GCM, HKDF and PBKDF2 keys, HKDF and PBKDF2 derivation, and AES-GCM encryption. Anything else throws `NotSupportedError`. `npm run test:no-webcrypto` runs the whole suite with `crypto.subtle` taken away.
-
----
+The stand-in covers SHA-256 digests, raw AES-GCM, HKDF and PBKDF2 keys, HKDF and PBKDF2 derivation, and
+AES-GCM encryption. Anything else throws `NotSupportedError`.
 
 ## 🛡️ Security
 
-This library implements several security best practices:
-
-- **Exact messages**: messages are signed and encrypted byte for byte, with no trimming or normalization
-- **Authenticated encryption metadata**: HKDF-SHA256 keys bound to both public keys; sender and timestamp authenticated by AES-GCM; private-chat keys differ per direction
+- **Exact messages**: signed and encrypted byte for byte, with no trimming or normalization
+- **Authenticated encryption metadata**: HKDF-SHA256 keys bound to both public keys; sender and timestamp
+  authenticated by AES-GCM; private-chat keys differ per direction
+- **Post-quantum hybrids**: ML-DSA-65 and ML-KEM-768 alongside P-256; both must hold
 - **Salted password-derived keys**: `derivePair` needs a per-user salt (PBKDF2-SHA256, 600,000 iterations)
-- **Encrypted key storage by default**: `saveKeys` and `save` need a password (PBKDF2-SHA256, 600,000 iterations)
-- **Proofs of work the verifier controls**: the verifier sets the minimum difficulty, and a signed proof's signature covers that exact proof
-- **Strict key handling**: real PKCS#8 parsing, public keys checked to be on P-256, one signature encoding (compact, low S)
-- **Bundled Dependencies**: Static imports eliminate runtime dependency risks
+- **Encrypted key storage by default**: `saveKeys` and `save` need a password (Argon2id, then AES-256-GCM)
+- **Proofs of work the verifier controls**: the verifier sets the minimum difficulty, and a signed proof's
+  signature covers that exact proof
+- **Strict key handling**: real PKCS#8 parsing, public keys checked to be on P-256, one signature encoding
+  (compact, low S)
 
-For detailed security information, see [SECURITY.md](SECURITY.md).
-
----
-
-## 🔁 Secure Key Storage
-
-```js
-// Encrypted storage (recommended)
-const password = "your-strong-password";
-await saveKeys("profile", keys, password);
-const loadedKeys = await loadKeys("profile", password);
-
-// Unencrypted storage must be asked for explicitly
-await saveKeys("profile", keys, null, { allowUnencrypted: true });
-const loadedKeys = await loadKeys("profile", null, { allowUnencrypted: true });
-```
-
----
-
-## ⚛️ Post-Quantum Hybrid Keys (3.0)
-
-A large quantum computer would break P-256: anyone holding a public key could
-work out its private key. From 3.0 every key pair also carries post-quantum
-keys, and they are always used together with the P-256 ones (hybrid), so a
-pair stays as strong as the stronger of the two.
-
-| Field | Algorithm | Stored as |
-| --- | --- | --- |
-| `qpub` / `qpriv` | ML-DSA-65 (FIPS 204) signing | public key / 32-byte seed |
-| `kpub` / `kpriv` | ML-KEM-768 (FIPS 203) encryption | public key / 64-byte seed |
-
-```js
-import { generateRandomPair, upgradePair, publicKeysOf, signMessage, verifyMessage,
-  encryptMessageWithMeta, decryptMessageWithMeta, encryptWithPassword, decryptWithPassword } from 'unsea';
-
-const alice = await generateRandomPair();            // P-256 + ML-DSA-65 + ML-KEM-768
-const sig = await signMessage('hello', alice);       // "pq1.<ECDSA>.<ML-DSA>"
-await verifyMessage('hello', sig, publicKeysOf(alice)); // true: both halves checked
-
-const payload = await encryptMessageWithMeta('hi', publicKeysOf(alice)); // v: 3, ECDH + ML-KEM
-await decryptMessageWithMeta(payload, alice);        // pass the pair (it needs kpriv)
-
-const older = upgradePair(oldPair);                  // same pub, adds post-quantum keys
-const sealed = await encryptWithPassword(older, password); // Argon2id + AES-256-GCM
-```
-
-- Signing with a pair that has `qpriv` gives a hybrid signature; signing with a
-  private key string still gives a plain ECDSA one.
-- Both halves sign a digest of both public keys with the message, so neither
-  half can be reused alone or paired with another key's half.
-- A verifier given `{ pub, qpub }` accepts only hybrid signatures, so a
-  signer's post-quantum key cannot be stripped. Given only `pub`, it accepts
-  only plain ones.
-- Encrypting to keys with a `kpub` gives a version 3 payload (ECDH and ML-KEM
-  secrets both feed HKDF); without one, the version 2 format as before.
-- Password-sealed keys (`saveKeys`, `save`, `encryptWithPassword`) use
-  Argon2id (19 MiB, 2 passes), so each guess at a stolen or published record
-  costs memory as well as time. PBKDF2 records from 1.x and 2.x still open.
-- `generateRandomPair({ postQuantum: false })` makes a P-256-only pair.
-- `encryptBySenderForReceiver` with a receiver `kpub` keeps the content
-  post-quantum confidential, but the sender is authenticated by P-256 only;
-  sign the message with the sender's pair when the sender must be
-  post-quantum authenticated too.
+See [SECURITY.md](SECURITY.md) for more detail and the fixes in each version.
 
 ## ⬆️ Upgrading from 2.x
 
@@ -490,25 +256,52 @@ const sealed = await encryptWithPassword(older, password); // Argon2id + AES-256
 | --- | --- |
 | New pairs have `kpub`, so messages encrypted to a whole pair are version 3 | Decrypt with the pair (`decryptMessageWithMeta(payload, pair)`), not `pair.epriv` alone; upgrade every party that decrypts |
 | Hybrid signatures need `{ pub, qpub }` to verify | Pass both public keys (`publicKeysOf(pair)`); a bare `pub` only verifies plain signatures |
-| Password-sealed records are Argon2id (`v: 3`) | 2.x cannot open them; 3.0 opens 2.x and 1.x records |
+| Password-sealed records are Argon2id (`v: 3`) | 2.x cannot open them; 3.x opens 2.x and 1.x records |
 
 ## ⬆️ Upgrading from 1.x
 
-2.0.0 fixes several security problems, and some fixes change behaviour:
+2.0.0 fixed several security problems, and some fixes change behaviour:
 
 | Change | What to do |
 | --- | --- |
 | `derivePair(password)` needs a salt | Pass a per-user salt: `derivePair(password, alias)`. This gives new keys; to reproduce 1.x keys (to migrate), use `derivePair(password, { legacyUnsalted: true })` |
 | Messages are no longer trimmed or NFC-normalized before signing or encrypting | Signatures made by 1.x over text with leading or trailing whitespace, or non-NFC text, no longer verify; sign the exact text |
-| Encrypted payloads are version 2 (`v: 2`) | 2.x decrypts 1.x payloads; 1.x cannot decrypt 2.x payloads, so upgrade every party that decrypts |
+| Encrypted payloads are version 2 (`v: 2`) or later | Newer versions decrypt 1.x payloads; 1.x cannot decrypt newer ones, so upgrade every party that decrypts |
 | `verifyWork` / `verifySignedWork` enforce a minimum difficulty (default 4) | Pass `{ minDifficulty }` for lower difficulties; signed proofs from 1.x no longer verify |
 | `saveKeys`, `save` need a password; `loadKeys`, `recall` refuse unencrypted records | Pass a password, or `{ allowUnencrypted: true }` to read old records and save them again encrypted |
 | `save` and `recall` are async | `await` them |
 | `importFromPEM` only accepts well-formed P-256 PKCS#8 | Keys exported by unsea or WebCrypto import as before |
 | Signatures must be the 64-byte compact form with low S | Signatures from `signMessage` are already in that form |
 
----
+## 🛠️ Development
+
+```bash
+git clone https://github.com/PeerPigeon/unsea.git
+cd unsea
+npm install
+
+npm run dev                # a test page at http://localhost:5173/, with the library on window.unsea
+npm run build              # dist/unsea.mjs
+npm test                   # builds, then runs the tests
+npm run test:no-webcrypto  # the tests again with crypto.subtle taken away
+npm run example            # example/example.js
+npm run security:audit
+```
+
+```
+unsea/
+├── src/index.js        # the library
+├── src/subtle.js       # the WebCrypto stand-in on noble
+├── dist/unsea.mjs      # the built module (npm run build)
+├── example/index.html  # the browser test page (npm run dev)
+├── example/example.js  # Node.js examples
+└── test/               # tests
+```
+
+Every push and pull request to `main` runs CI (`.github/workflows/ci.yml`): a dependency audit, the tests on Linux,
+Windows and macOS, browser tests in Chromium, Firefox and WebKit, and a check of the packed package. See
+[.github/CICD_README.md](.github/CICD_README.md).
 
 ## License
 
-MIT © 2025
+MIT © 2025 Daniel Raeder

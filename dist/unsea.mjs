@@ -6511,7 +6511,7 @@ function hasNativeSubtle() {
 function getSubtle$1() {
   return hasNativeSubtle() ? globalThis.crypto.subtle : nobleSubtle;
 }
-const LIB_VERSION = "3.1.1";
+const LIB_VERSION = "3.1.2";
 const isBrowser = typeof window !== "undefined" && typeof document !== "undefined";
 let _subtle;
 function getSubtle() {

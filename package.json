@@ -78,12 +78,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/draeder/unsea.git"
+    "url": "git+https://github.com/PeerPigeon/unsea.git"
   },
   "bugs": {
-    "url": "https://github.com/draeder/unsea/issues"
+    "url": "https://github.com/PeerPigeon/unsea/issues"
   },
-  "homepage": "https://github.com/draeder/unsea#readme",
+  "homepage": "https://github.com/PeerPigeon/unsea#readme",
   "dependencies": {
     "@noble/ciphers": "^2.4.0",
     "@noble/curves": "^1.9.7",
