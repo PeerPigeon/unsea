@@ -7,7 +7,7 @@ import { argon2idAsync } from '@noble/hashes/argon2.js';
 import { get, set, del } from 'idb-keyval';
 import { getSubtle as subtleHere } from './subtle.js';
 
-const LIB_VERSION = '3.1.0';
+const LIB_VERSION = '3.1.1';
 
 // Platform detection
 const isBrowser = typeof window !== 'undefined' && typeof document !== 'undefined';

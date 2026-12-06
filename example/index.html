@@ -207,6 +207,7 @@
             }
             return output;
         }
+        const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
         function log(message, isError = false) {
             const out = getActiveOutput();
             const div = document.createElement('div');
@@ -228,13 +229,13 @@
                 div.className = 'result success';
                 div.innerHTML = `
                     <strong>Security Information:</strong><br>
-                    Version: ${info.version}<br>
-                    Algorithms: ${JSON.stringify(info.algorithms, null, 2)}<br>
-                    Security Enhancements: ${info.securityEnhancements.join(', ')}
+                    Version: ${esc(info.version)}<br>
+                    Algorithms: ${esc(JSON.stringify(info.algorithms, null, 2))}<br>
+                    Security Enhancements: ${esc(info.securityEnhancements.join(', '))}
                 `;
                 out.appendChild(div);
             } catch (error) {
-                log(`Error getting security info: ${error.message}`, true);
+                log(`Error getting security info: ${esc(error.message)}`, true);
             }
         }
 
@@ -248,27 +249,27 @@
                 log('1️⃣ Generating keypairs...');
                 const alice = await generateRandomPair();
                 const bob = await generateRandomPair();
-                log(`Alice's public key: ${alice.pub.substring(0, 30)}...`);
-                log(`Bob's public key: ${bob.pub.substring(0, 30)}...`);
+                log(`Alice's public key: ${esc(alice.pub.substring(0, 30))}...`);
+                log(`Bob's public key: ${esc(bob.pub.substring(0, 30))}...`);
 
                 // Test 2: Sign and verify
                 log('2️⃣ Testing message signing...');
                 const message = "Hello from browser! This is a test message.";
                 const signature = await signMessage(message, alice.priv);
                 const isValid = await verifyMessage(message, signature, alice.pub);
-                log(`Message: "${message}"`);
-                log(`Signature: ${signature.substring(0, 30)}...`);
-                log(`Verification: ${isValid ? '✅ Valid' : '❌ Invalid'}`);
+                log(`Message: "${esc(message)}"`);
+                log(`Signature: ${esc(signature.substring(0, 30))}...`);
+                log(`Verification: ${esc(isValid ? '✅ Valid' : '❌ Invalid')}`);
 
                 // Test 3: Encrypt and decrypt
                 log('3️⃣ Testing message encryption...');
                 const secretMessage = "This is a secret message! 🔒";
                 const encrypted = await encryptMessageWithMeta(secretMessage, bob);
                 const decrypted = await decryptMessageWithMeta(encrypted, bob.epriv);
-                log(`Original: "${secretMessage}"`);
-                log(`Encrypted: ${encrypted.ciphertext.substring(0, 30)}...`);
-                log(`Decrypted: "${decrypted}"`);
-                log(`Match: ${secretMessage === decrypted ? '✅ Success' : '❌ Failed'}`);
+                log(`Original: "${esc(secretMessage)}"`);
+                log(`Encrypted: ${esc(encrypted.ciphertext.substring(0, 30))}...`);
+                log(`Decrypted: "${esc(decrypted)}"`);
+                log(`Match: ${esc(secretMessage === decrypted ? '✅ Success' : '❌ Failed')}`);
 
                 // Test 4: Proof of Work
                 log('4️⃣ Testing Proof of Work...');
@@ -278,11 +279,11 @@
                 };
                 const work = await generateWork(challengeData, 3, 50000);
                 const workValid = await verifyWork(work, { minDifficulty: 3 });
-                log(`Challenge: ${JSON.stringify(challengeData)}`);
-                log(`Nonce: ${work.nonce}`);
-                log(`Hash: ${work.hashHex}`);
-                log(`Duration: ${work.duration}ms`);
-                log(`Verification: ${workValid.valid ? '✅ Valid' : '❌ Invalid'}`);
+                log(`Challenge: ${esc(JSON.stringify(challengeData))}`);
+                log(`Nonce: ${esc(work.nonce)}`);
+                log(`Hash: ${esc(work.hashHex)}`);
+                log(`Duration: ${esc(work.duration)}ms`);
+                log(`Verification: ${esc(workValid.valid ? '✅ Valid' : '❌ Invalid')}`);
 
                 console.log('DEBUG: About to start test 5...');
                 // Test 5: Signed Proof of Work
@@ -300,17 +301,17 @@
                     console.log('DEBUG: generateSignedWork completed, about to verify...');
                     const signedVerification = await verifySignedWork(signedWork, alice.pub, { minDifficulty: 3 });
                     console.log('DEBUG: verifySignedWork completed, logging results...');
-                    log(`Signed Challenge: ${JSON.stringify(signedChallengeData)}`);
-                    log(`Nonce: ${signedWork.nonce}`);
-                    log(`Hash: ${signedWork.hashHex}`);
-                    log(`Duration: ${signedWork.duration}ms`);
-                    log(`Signature Valid: ${signedVerification.signatureValid ? '✅ Valid' : '❌ Invalid'}`);
-                    log(`Work Valid: ${signedVerification.workValid ? '✅ Valid' : '❌ Invalid'}`);
-                    log(`Overall Valid: ${signedVerification.valid ? '✅ Valid' : '❌ Invalid'}`);
+                    log(`Signed Challenge: ${esc(JSON.stringify(signedChallengeData))}`);
+                    log(`Nonce: ${esc(signedWork.nonce)}`);
+                    log(`Hash: ${esc(signedWork.hashHex)}`);
+                    log(`Duration: ${esc(signedWork.duration)}ms`);
+                    log(`Signature Valid: ${esc(signedVerification.signatureValid ? '✅ Valid' : '❌ Invalid')}`);
+                    log(`Work Valid: ${esc(signedVerification.workValid ? '✅ Valid' : '❌ Invalid')}`);
+                    log(`Overall Valid: ${esc(signedVerification.valid ? '✅ Valid' : '❌ Invalid')}`);
                     console.log('DEBUG: Test 5 completed successfully');
                 } catch (test5Error) {
                     console.error('DEBUG: Test 5 error caught:', test5Error);
-                    log(`❌ Test 5 Failed: ${test5Error.message}`, true);
+                    log(`❌ Test 5 Failed: ${esc(test5Error.message)}`, true);
                     console.error('Test 5 error:', test5Error);
                 }
 
@@ -321,10 +322,10 @@
                     const importedFromPem = await importFromPEM(pemKey);
                     const jwkKey = await exportToJWK(alice.priv);
                     const importedFromJwk = await importFromJWK(jwkKey);
-                    log(`PEM export/import: ${alice.priv === importedFromPem ? '✅ Success' : '❌ Failed'}`);
-                    log(`JWK export/import: ${alice.priv === importedFromJwk ? '✅ Success' : '❌ Failed'}`);
+                    log(`PEM export/import: ${esc(alice.priv === importedFromPem ? '✅ Success' : '❌ Failed')}`);
+                    log(`JWK export/import: ${esc(alice.priv === importedFromJwk ? '✅ Success' : '❌ Failed')}`);
                 } catch (test6Error) {
-                    log(`❌ Test 6 Failed: ${test6Error.message}`, true);
+                    log(`❌ Test 6 Failed: ${esc(test6Error.message)}`, true);
                     console.error('Test 6 error:', test6Error);
                 }
 
@@ -332,12 +333,12 @@
                 log('7️⃣ Displaying Security Information...');
                 try {
                     const securityInfo = getSecurityInfo();
-                    log(`Library Version: ${securityInfo.version}`);
-                    log(`Signing Algorithm: ${securityInfo.algorithms.signing}`);
-                    log(`Encryption Algorithm: ${securityInfo.algorithms.encryption}`);
-                    log(`Security Enhancements: ${securityInfo.securityEnhancements.length} items`);
+                    log(`Library Version: ${esc(securityInfo.version)}`);
+                    log(`Signing Algorithm: ${esc(securityInfo.algorithms.signing)}`);
+                    log(`Encryption Algorithm: ${esc(securityInfo.algorithms.encryption)}`);
+                    log(`Security Enhancements: ${esc(securityInfo.securityEnhancements.length)} items`);
                 } catch (test7Error) {
-                    log(`❌ Test 7 Failed: ${test7Error.message}`, true);
+                    log(`❌ Test 7 Failed: ${esc(test7Error.message)}`, true);
                     console.error('Test 7 error:', test7Error);
                 }
 
@@ -350,33 +351,33 @@
                     
                     // Alice encrypts a message for Bob using encryption keys
                     const aliceToBob = await encryptBySenderForReceiver(chatMessage1, alice.epriv, bobPair.epub);
-                    log(`Alice→Bob encrypted: ${aliceToBob.ciphertext.substring(0, 50)}...`);
+                    log(`Alice→Bob encrypted: ${esc(aliceToBob.ciphertext.substring(0, 50))}...`);
                     
                     // Bob decrypts the message from Alice using encryption keys
                     const bobDecrypted = await decryptBySenderForReceiver(aliceToBob, alice.epub, bobPair.epriv);
-                    log(`Bob decrypted: "${bobDecrypted}"`);
+                    log(`Bob decrypted: "${esc(bobDecrypted)}"`);
                     
                     // Bob encrypts a reply for Alice (bidirectional)
                     const bobToAlice = await encryptBySenderForReceiver(chatMessage2, bobPair.epriv, alice.epub);
-                    log(`Bob→Alice encrypted: ${bobToAlice.ciphertext.substring(0, 50)}...`);
+                    log(`Bob→Alice encrypted: ${esc(bobToAlice.ciphertext.substring(0, 50))}...`);
                     
                     // Alice decrypts Bob's reply
                     const aliceDecrypted = await decryptBySenderForReceiver(bobToAlice, bobPair.epub, alice.epriv);
-                    log(`Alice decrypted: "${aliceDecrypted}"`);
+                    log(`Alice decrypted: "${esc(aliceDecrypted)}"`);
                     
                     const test1Pass = chatMessage1 === bobDecrypted;
                     const test2Pass = chatMessage2 === aliceDecrypted;
-                    log(`Bidirectional chat test: ${test1Pass && test2Pass ? '✅ Success' : '❌ Failed'}`);
-                    log(`Alice→Bob: ${test1Pass ? '✅' : '❌'} | Bob→Alice: ${test2Pass ? '✅' : '❌'}`);
+                    log(`Bidirectional chat test: ${esc(test1Pass && test2Pass ? '✅ Success' : '❌ Failed')}`);
+                    log(`Alice→Bob: ${esc(test1Pass ? '✅' : '❌')} | Bob→Alice: ${esc(test2Pass ? '✅' : '❌')}`);
                 } catch (test8Error) {
-                    log(`❌ Test 8 Failed: ${test8Error.message}`, true);
+                    log(`❌ Test 8 Failed: ${esc(test8Error.message)}`, true);
                     console.error('Test 8 error:', test8Error);
                 }
 
                 log('🎉 All browser tests completed successfully!');
 
             } catch (error) {
-                log(`❌ Error: ${error.message}`, true);
+                log(`❌ Error: ${esc(error.message)}`, true);
                 console.error(error);
             }
         }
@@ -390,12 +391,12 @@
                 log('1️⃣ Generating test keypair...');
                 const testUser = await generateRandomPair();
                 log(`Generated keypair for testing`);
-                log(`Public key: ${testUser.pub.substring(0, 30)}...`);
+                log(`Public key: ${esc(testUser.pub.substring(0, 30))}...`);
 
                 // Test save function
                 log('2️⃣ Saving keypair to session storage...');
                 const saveResult = await save(testUser, 'testUser', DEMO_SESSION_PASSWORD);
-                log(`Save result: ${saveResult ? '✅ Success' : '❌ Failed'}`);
+                log(`Save result: ${esc(saveResult ? '✅ Success' : '❌ Failed')}`);
 
 
                 // Test saving multiple users
@@ -409,7 +410,7 @@
 
 
             } catch (error) {
-                log(`❌ Error: ${error.message}`, true);
+                log(`❌ Error: ${esc(error.message)}`, true);
                 console.error(error);
             }
         }
@@ -425,15 +426,15 @@
                 const recalledUser = await recall('testUser', DEMO_SESSION_PASSWORD);
                 if (recalledUser) {
                     log(`✅ Recall successful!`);
-                    log(`Public key: ${recalledUser.pub}`);
-                    log(`Private key: ${recalledUser.priv}`);
+                    log(`Public key: ${esc(recalledUser.pub)}`);
+                    log(`Private key: ${esc(recalledUser.priv)}`);
 
                     // Test functionality with recalled keypair
                     log('4️⃣ Testing recalled keypair functionality...');
                     const testMessage = 'Testing recalled keypair signing';
                     const signature = await signMessage(testMessage, recalledUser.priv);
                     const isValid = await verifyMessage(testMessage, signature, recalledUser.pub);
-                    log(`Signature with recalled keypair: ${isValid ? '✅ Valid' : '❌ Invalid'}`);
+                    log(`Signature with recalled keypair: ${esc(isValid ? '✅ Valid' : '❌ Invalid')}`);
                 } else {
                     log('❌ Recall failed');
                     return;
@@ -441,10 +442,10 @@
 
                 const recalledAlice = await recall('alice', DEMO_SESSION_PASSWORD);
                 const recalledBob = await recall('bob', DEMO_SESSION_PASSWORD);
-                log(`Alice recalled: ${recalledAlice ? '✅ Success' : '❌ Failed'}`);
-                log(`Bob recalled: ${recalledBob ? '✅ Success' : '❌ Failed'}`);
+                log(`Alice recalled: ${esc(recalledAlice ? '✅ Success' : '❌ Failed')}`);
+                log(`Bob recalled: ${esc(recalledBob ? '✅ Success' : '❌ Failed')}`);
             } catch (error) {
-                log(`❌ Error: ${error.message}`, true);
+                log(`❌ Error: ${esc(error.message)}`, true);
                 console.error(error);
             }
         }
@@ -458,23 +459,23 @@
                 // Test clear function
                 log('6️⃣ Testing clear function...');
                 const clearResult = clear('testUser');
-                log(`Clear testUser: ${clearResult ? '✅ Success' : '❌ Failed'}`);
+                log(`Clear testUser: ${esc(clearResult ? '✅ Success' : '❌ Failed')}`);
 
                 const clearedRecall = await recall('testUser', DEMO_SESSION_PASSWORD);
-                log(`testUser cleared: ${clearedRecall === null ? '✅ Success' : '❌ Still exists'}`);
+                log(`testUser cleared: ${esc(clearedRecall === null ? '✅ Success' : '❌ Still exists')}`);
 
                 // Clear all UnSEA data
                 log('7️⃣ Clearing all UnSEA session data...');
                 clear(null); // Clear all
                 const aliceAfterClear = await recall('alice', DEMO_SESSION_PASSWORD);
                 const bobAfterClear = await recall('bob', DEMO_SESSION_PASSWORD);
-                log(`All data cleared: ${aliceAfterClear === null && bobAfterClear === null ? '✅ Success' : '❌ Failed'}`);
+                log(`All data cleared: ${esc(aliceAfterClear === null && bobAfterClear === null ? '✅ Success' : '❌ Failed')}`);
 
                 log('🎉 Session storage tests completed successfully!');
                 log('💡 Keypairs are now stored in your browser session - refresh to test persistence!');
 
             } catch (error) {
-                log(`❌ Error: ${error.message}`, true);
+                log(`❌ Error: ${esc(error.message)}`, true);
                 console.error(error);
             }
         }
@@ -490,13 +491,13 @@
                 
                 if (existingUser) {
                     log('✅ Found existing keypair from previous session!');
-                    log(`Public key: ${existingUser.pub.substring(0, 30)}...`);
+                    log(`Public key: ${esc(existingUser.pub.substring(0, 30))}...`);
                     
                     // Test that the recalled keypair still works
                     const testMessage = 'Testing persistence after refresh';
                     const signature = await signMessage(testMessage, existingUser.priv);
                     const isValid = await verifyMessage(testMessage, signature, existingUser.pub);
-                    log(`Keypair still functional: ${isValid ? '✅ Yes' : '❌ No'}`);
+                    log(`Keypair still functional: ${esc(isValid ? '✅ Yes' : '❌ No')}`);
                     
                     log('🗑️ Clearing test data...');
                     clear('persistenceTest');
@@ -505,18 +506,18 @@
                 } else {
                     log('📝 No existing keypair found. Creating one for persistence test...');
                     const newKeypair = await generateRandomPair();
-                    log(`Generated new keypair: ${newKeypair.pub.substring(0, 30)}...`);
+                    log(`Generated new keypair: ${esc(newKeypair.pub.substring(0, 30))}...`);
                     
                     // Save it
                     const saveResult = await save(newKeypair, 'persistenceTest', DEMO_SESSION_PASSWORD);
-                    log(`Saved to session storage: ${saveResult ? '✅ Success' : '❌ Failed'}`);
+                    log(`Saved to session storage: ${esc(saveResult ? '✅ Success' : '❌ Failed')}`);
                     
                     log('🔄 Now REFRESH this page and click this button again to test persistence!');
                     log('💡 Session storage persists until you close this browser tab/window');
                 }
                 
             } catch (error) {
-                log(`❌ Error: ${error.message}`, true);
+                log(`❌ Error: ${esc(error.message)}`, true);
                 console.error(error);
             }
         }
@@ -537,15 +538,15 @@
                     statusDiv.innerHTML = `
                         🎉 <strong>PERSISTENCE TEST PASSED!</strong><br>
                         ✅ Keypair survived page refresh<br>
-                        ✅ Keypair still functional: ${isValid ? 'YES' : 'NO'}<br>
-                        📝 Public key: ${persistedUser.pub.substring(0, 30)}...<br>
+                        ✅ Keypair still functional: ${esc(isValid ? 'YES' : 'NO')}<br>
+                        📝 Public key: ${esc(persistedUser.pub.substring(0, 30))}...<br>
                         <button onclick="clear('persistenceTest'); location.reload();" style="margin-top: 10px;">Clear Test Data</button>
                     `;
                     outputSession.appendChild(statusDiv);
                 } catch (error) {
                     const statusDiv = document.createElement('div');
                     statusDiv.className = 'result error';
-                    statusDiv.innerHTML = `❌ <strong>Persisted keypair found but failed to work:</strong> ${error.message}`;
+                    statusDiv.innerHTML = `❌ <strong>Persisted keypair found but failed to work:</strong> ${esc(error.message)}`;
                     outputSession.appendChild(statusDiv);
                 }
             }
@@ -583,7 +584,7 @@
             try {
                 const keypair = await derivePair(val, 'demo-user'); // per-user salt: use the user's alias
                 deriveResult.className = 'result success';
-                deriveResult.innerHTML = `<b>Derived Keypair:</b><br>pub: <code>${keypair.pub}</code><br>priv: <code>${keypair.priv}</code><br>epub: <code>${keypair.epub}</code><br>epriv: <code>${keypair.epriv}</code>`;
+                deriveResult.innerHTML = `<b>Derived Keypair:</b><br>pub: <code>${esc(keypair.pub)}</code><br>priv: <code>${esc(keypair.priv)}</code><br>epub: <code>${esc(keypair.epub)}</code><br>epriv: <code>${esc(keypair.epriv)}</code>`;
                 deriveStatus.textContent = '✅ Keypair derived successfully!';
             } catch (e) {
                 deriveResult.className = 'result error';
