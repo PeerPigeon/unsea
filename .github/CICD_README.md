@@ -8,7 +8,7 @@ Comprehensive CI/CD pipeline with security scanning, multi-platform testing, and
 
 1. **For Contributors**:
    ```bash
-   git clone https://github.com/draeder/unsea.git
+   git clone https://github.com/PeerPigeon/unsea.git
    cd unsea
    npm run ci:setup
    ```

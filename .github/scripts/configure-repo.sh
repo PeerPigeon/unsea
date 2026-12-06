@@ -44,7 +44,7 @@ if ! gh auth status &> /dev/null; then
     exit 1
 fi
 
-REPO="draeder/unsea"
+REPO="PeerPigeon/unsea"
 
 print_info "Configuring repository: $REPO"
 

@@ -15,7 +15,7 @@
 
 ```bash
 # Clone and setup
-git clone https://github.com/draeder/unsea.git
+git clone https://github.com/PeerPigeon/unsea.git
 cd unsea
 npm install
 
