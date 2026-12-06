@@ -265,7 +265,7 @@
                 log('3️⃣ Testing message encryption...');
                 const secretMessage = "This is a secret message! 🔒";
                 const encrypted = await encryptMessageWithMeta(secretMessage, bob);
-                const decrypted = await decryptMessageWithMeta(encrypted, bob.epriv);
+                const decrypted = await decryptMessageWithMeta(encrypted, bob);
                 log(`Original: "${esc(secretMessage)}"`);
                 log(`Encrypted: ${esc(encrypted.ciphertext.substring(0, 30))}...`);
                 log(`Decrypted: "${esc(decrypted)}"`);

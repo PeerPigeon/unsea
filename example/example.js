@@ -44,7 +44,7 @@ async function example() {
   console.log('\n3️⃣  Message encryption and decryption...');
   const secretMessage = 'This is a secret message from Alice to Bob! 🔒';
   const encrypted = await encryptMessageWithMeta(secretMessage, bob);
-  const decrypted = await decryptMessageWithMeta(encrypted, bob.epriv);
+  const decrypted = await decryptMessageWithMeta(encrypted, bob) // the whole pair: v3 payloads need kpriv;
   
   console.log(`   Original: "${secretMessage}"`);
   console.log(`   Encrypted: ${encrypted.ciphertext.slice(0, 30)}...`);
