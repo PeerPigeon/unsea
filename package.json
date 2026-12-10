@@ -23,8 +23,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "npm run build && node test/test.js && node --test test/pq.test.js test/no-webcrypto.test.js",
-    "test:no-webcrypto": "npm run build && node --import ./test/without-webcrypto.mjs test/test.js && node --import ./test/without-webcrypto.mjs --test test/pq.test.js",
+    "test": "npm run build && node test/test.js && node --test test/pq.test.js test/no-webcrypto.test.js test/vectors.test.js",
+    "test:no-webcrypto": "npm run build && node --import ./test/without-webcrypto.mjs test/test.js && node --import ./test/without-webcrypto.mjs --test test/pq.test.js test/vectors.test.js",
     "example": "npm run build && node example/example.js",
     "test:verbose": "npm run build && node test/test.js --verbose",
     "test:dev": "npm run dev",
@@ -38,7 +38,8 @@
     "ci:setup": "./.github/scripts/setup-dev.sh",
     "ci:test": "npm run security:audit && npm run build && npm test",
     "publish:check": "npm run ci:test && npm pack --dry-run",
-    "publish:manual": "npm run publish:check && echo 'Ready to publish! Run: npm publish'"
+    "publish:manual": "npm run publish:check && echo 'Ready to publish! Run: npm publish'",
+    "vectors": "npm run build && node scripts/make-vectors.mjs"
   },
   "keywords": [
     "crypto",
