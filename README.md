@@ -143,6 +143,28 @@ clear(null); // every unsea.* entry
 - To seal keys yourself, for any storage: `encryptWithPassword(value, password)` and
   `decryptWithPassword(record, password)`.
 
+### Device keys: no password, this device only
+
+For apps whose users should type no password and hold no passkey (spec §7.4–§7.9):
+
+```js
+const keys = await generateRandomPair();
+await saveDeviceKeys("me", keys);           // sealed by a key the page can never read out
+const again = await loadDeviceKeys("me");   // the pair, or undefined if there is none
+await clearKeys("me");
+```
+
+- The pair is sealed with AES-256-GCM under a key that the browser's WebCrypto made non-extractable,
+  stored in IndexedDB beside it. It needs a secure page (https or localhost): without the browser's own
+  WebCrypto both calls refuse.
+- What it protects: the stored record holds no private key in plain text, and the page can never export
+  the device key. What it doesn't: code running on the page can load the pair as your page does. On disk,
+  Safari wraps stored keys with a master key in the Keychain; other browsers may keep the key's bytes as
+  they are.
+- The keys exist on this device only. If the browser clears the site's storage, they are gone (Safari
+  does so after 7 days of use without visiting the site, unless the site is added to the Home Screen).
+- The pair must have its post-quantum private keys. `loadKeys` refuses a device record.
+
 ## 🧩 Message Metadata Format
 
 ```json

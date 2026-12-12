@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- spec/unsea.md §7.4–§7.8 in a browser, with the real IndexedDB. Serve the repository root over
+     http://127.0.0.1 or https (WebCrypto needs a secure page) and open test/device-keys.html; open it a
+     second time to check that the keys are still there after a reload. The result is in <pre id="out">
+     and in document.title ("pass" or "fail"). -->
+<meta charset="utf-8">
+<title>unsea device keys</title>
+<pre id="out">running…</pre>
+<script type="module">
+  import { generateRandomPair, saveDeviceKeys, loadDeviceKeys, loadKeys, clearKeys, encryptMessageWithMeta, decryptMessageWithMeta } from '../dist/unsea.mjs';
+
+  const lines = [];
+  let failed = 0;
+  const check = async (name, fn) => {
+    try { await fn(); lines.push(`ok   ${name}`); } catch (e) { failed++; lines.push(`FAIL ${name}: ${e.message}`); }
+  };
+  const ok = (v, why) => { if (!v) throw new Error(why); };
+  const rejects = async (p, re) => { try { await p; } catch (e) { ok(re.test(e.message), `wrong error: ${e.message}`); return; } throw new Error('did not refuse'); };
+
+  // The record IndexedDB holds, read without UnSea (idb-keyval's default database).
+  const raw = (name) => new Promise((resolve, reject) => {
+    const open = indexedDB.open('keyval-store');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const req = open.result.transaction('keyval').objectStore('keyval').get(name);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    };
+  });
+
+  const reloaded = sessionStorage.getItem('device-keys-test') === 'saved';
+  if (!reloaded) {
+    await check('§7.4 save, then load in the same page', async () => {
+      const pair = await generateRandomPair();
+      await saveDeviceKeys('unsea-device-test', pair);
+      const loaded = await loadDeviceKeys('unsea-device-test');
+      ok(JSON.stringify(loaded) === JSON.stringify(pair), 'loaded pair differs');
+      sessionStorage.setItem('device-keys-pub', pair.pub);
+      sessionStorage.setItem('device-keys-test', 'saved');
+    });
+    await check('§7.4 IndexedDB holds a non-extractable CryptoKey that cannot be exported', async () => {
+      const rec = await raw('unsea-device-test');
+      ok(rec.key instanceof CryptoKey && rec.key.extractable === false, 'not a non-extractable CryptoKey');
+      await rejects(crypto.subtle.exportKey('raw', rec.key), /./);
+      ok(!JSON.stringify({ iv: rec.iv, ct: rec.ct }).includes('"priv"'), 'plain text in the record');
+    });
+    await check('§7.8 loadKeys refuses the device record', async () => {
+      await rejects(loadKeys('unsea-device-test', null, { allowUnencrypted: true }), /holds device keys/);
+    });
+  } else {
+    await check('§7.4 after a reload, the same pair loads and opens what was sealed to it', async () => {
+      const loaded = await loadDeviceKeys('unsea-device-test');
+      ok(loaded && loaded.pub === sessionStorage.getItem('device-keys-pub'), 'not the pair saved before the reload');
+      const sealed = await encryptMessageWithMeta('after reload', { pub: loaded.pub, epub: loaded.epub, kpub: loaded.kpub });
+      ok(await decryptMessageWithMeta(sealed, loaded) === 'after reload', 'does not open');
+    });
+    await check('clearKeys removes it', async () => {
+      await clearKeys('unsea-device-test');
+      ok(await loadDeviceKeys('unsea-device-test') === undefined, 'still there');
+      sessionStorage.removeItem('device-keys-test');
+    });
+  }
+  document.getElementById('out').textContent = lines.join('\n');
+  document.title = failed ? 'fail' : (reloaded ? 'pass after reload' : 'pass, reload to check again');
+</script>

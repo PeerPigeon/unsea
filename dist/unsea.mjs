@@ -6511,7 +6511,7 @@ function hasNativeSubtle() {
 function getSubtle$1() {
   return hasNativeSubtle() ? globalThis.crypto.subtle : nobleSubtle;
 }
-const LIB_VERSION = "3.1.2";
+const LIB_VERSION = "3.2.0";
 const isBrowser = typeof window !== "undefined" && typeof document !== "undefined";
 let _subtle;
 function getSubtle() {
@@ -7287,19 +7287,23 @@ function requirePassword(password, options, what) {
   throw new Error(`${what} needs a password: private keys are not stored unencrypted. Pass { allowUnencrypted: true } to store them in plain text anyway.`);
 }
 async function saveKeys(name, keys, password = null, options = {}) {
+  const store = options.store ?? IDB;
   if (!requirePassword(password, options, "saveKeys")) {
-    return set(name, { encrypted: false, data: keys });
+    return store.set(name, { encrypted: false, data: keys });
   }
   try {
-    return set(name, await sealWithPassword(keys, password));
+    return store.set(name, await sealWithPassword(keys, password));
   } catch (error) {
     throw new Error(`Failed to encrypt and save keys: ${error.message}`);
   }
 }
 async function loadKeys(name, password = null, options = {}) {
-  const stored = await get(name);
+  const stored = await (options.store ?? IDB).get(name);
   if (!stored) {
     return void 0;
+  }
+  if (isDeviceRecord(stored)) {
+    throw new Error(`"${name}" holds device keys: read it with loadDeviceKeys`);
   }
   if (!stored.encrypted) {
     if (!options.allowUnencrypted) {
@@ -7316,8 +7320,56 @@ async function loadKeys(name, password = null, options = {}) {
     throw new Error(`Failed to decrypt keys: ${error.message}`);
   }
 }
-async function clearKeys(name) {
-  return del(name);
+async function clearKeys(name, options = {}) {
+  return (options.store ?? IDB).del(name);
+}
+const IDB = Object.freeze({ get, set, del });
+const DEVICE_RECORD_VERSION = 1;
+const deviceContext = (name) => TEXT_ENCODER.encode(`unsea/v1/device-keys|${name}`);
+function isDeviceRecord(stored) {
+  return !!stored && typeof stored === "object" && stored.kind === "device";
+}
+function deviceSubtle(what) {
+  if (!hasNativeSubtle()) {
+    throw new Error(`${what} needs the browser's own WebCrypto (an https page): without it the device key could be read out`);
+  }
+  return globalThis.crypto.subtle;
+}
+function checkName(name) {
+  if (typeof name !== "string" || !name) throw new Error("Device keys need a name");
+}
+async function saveDeviceKeys(name, keys, options = {}) {
+  checkName(name);
+  const subtle = deviceSubtle("saveDeviceKeys");
+  if (!keys || typeof keys !== "object" || !["priv", "qpriv", "kpriv"].every((k) => typeof keys[k] === "string" && keys[k])) {
+    throw new Error("saveDeviceKeys needs a key pair with its post-quantum private keys (priv, qpriv, kpriv)");
+  }
+  const key = await subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+  const ct = await subtle.encrypt({ name: "AES-GCM", iv, additionalData: deviceContext(name) }, key, TEXT_ENCODER.encode(JSON.stringify(keys)));
+  const record = { v: DEVICE_RECORD_VERSION, kind: "device", key, iv: bufToB64Url(iv), ct: bufToB64Url(ct) };
+  await (options.store ?? IDB).set(name, record);
+}
+async function loadDeviceKeys(name, options = {}) {
+  checkName(name);
+  const subtle = deviceSubtle("loadDeviceKeys");
+  const stored = await (options.store ?? IDB).get(name);
+  if (stored === void 0) return void 0;
+  if (!isDeviceRecord(stored) || stored.v !== DEVICE_RECORD_VERSION) {
+    throw new Error(`"${name}" does not hold device keys`);
+  }
+  const { key } = stored;
+  const usable = typeof CryptoKey !== "undefined" && key instanceof CryptoKey && key.type === "secret" && key.extractable === false && key.algorithm?.name === "AES-GCM" && key.algorithm?.length === 256 && key.usages.includes("decrypt");
+  if (!usable) throw new Error(`"${name}" holds device keys with an unusable device key`);
+  let plain;
+  try {
+    const iv = b64UrlToBuf(stored.iv);
+    if (iv.length !== 12) throw new Error("bad iv");
+    plain = await subtle.decrypt({ name: "AES-GCM", iv, additionalData: deviceContext(name) }, key, b64UrlToBuf(stored.ct));
+  } catch {
+    throw new Error(`The device keys under "${name}" do not open`);
+  }
+  return JSON.parse(TEXT_DECODER.decode(plain));
 }
 async function save(keypair, alias = "user", password = null, options = {}) {
   if (typeof window === "undefined" || !window.sessionStorage) return null;
@@ -7567,11 +7619,13 @@ export {
   importFromJWK,
   importFromPEM,
   isHybridSignature,
+  loadDeviceKeys,
   loadKeys,
   nobleSubtle,
   publicKeysOf,
   recall,
   save,
+  saveDeviceKeys,
   saveKeys,
   sha256,
   signMessage,

@@ -5,9 +5,9 @@ import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
 import { argon2idAsync } from '@noble/hashes/argon2.js';
 import { get, set, del } from 'idb-keyval';
-import { getSubtle as subtleHere } from './subtle.js';
+import { getSubtle as subtleHere, hasNativeSubtle } from './subtle.js';
 
-const LIB_VERSION = '3.1.2';
+const LIB_VERSION = '3.2.0';
 
 // Platform detection
 const isBrowser = typeof window !== 'undefined' && typeof document !== 'undefined';
@@ -1007,24 +1007,31 @@ function requirePassword(password, options, what) {
 /**
  * Save keys to IndexedDB, encrypted with a password (Argon2id, then
  * AES-256-GCM; see encryptWithPassword). Storing them unencrypted needs
- * `{ allowUnencrypted: true }`.
+ * `{ allowUnencrypted: true }`. `options.store` replaces IndexedDB, as for
+ * saveDeviceKeys.
  */
 export async function saveKeys(name, keys, password = null, options = {}) {
+  const store = options.store ?? IDB;
   if (!requirePassword(password, options, 'saveKeys')) {
-    return set(name, { encrypted: false, data: keys });
+    return store.set(name, { encrypted: false, data: keys });
   }
   try {
-    return set(name, await sealWithPassword(keys, password));
+    return store.set(name, await sealWithPassword(keys, password));
   } catch (error) {
     throw new Error(`Failed to encrypt and save keys: ${error.message}`);
   }
 }
 
 export async function loadKeys(name, password = null, options = {}) {
-  const stored = await get(name);
+  const stored = await (options.store ?? IDB).get(name);
 
   if (!stored) {
     return undefined;
+  }
+
+  if (isDeviceRecord(stored)) {
+    // §7.8: a device record is sealed, just not with a password.
+    throw new Error(`"${name}" holds device keys: read it with loadDeviceKeys`);
   }
 
   if (!stored.encrypted) {
@@ -1045,8 +1052,77 @@ export async function loadKeys(name, password = null, options = {}) {
   }
 }
 
-export async function clearKeys(name) {
-  return del(name);
+export async function clearKeys(name, options = {}) {
+  return (options.store ?? IDB).del(name);
+}
+
+// Device keys (spec §7.4–§7.9): a key pair kept on this device with no password, sealed by an
+// AES-256-GCM key that the platform's WebCrypto made non-extractable and that IndexedDB stores as a
+// CryptoKey beside it. It keeps the pair out of the stored record's plain text and the page can never
+// export that key; it does not protect the pair from code running on the page (see §7.9).
+
+const IDB = Object.freeze({ get, set, del });
+const DEVICE_RECORD_VERSION = 1;
+const deviceContext = (name) => TEXT_ENCODER.encode(`unsea/v1/device-keys|${name}`);
+
+function isDeviceRecord(stored) {
+  return !!stored && typeof stored === 'object' && stored.kind === 'device';
+}
+
+// §7.6: only the platform's own WebCrypto can make a key the page cannot read out.
+function deviceSubtle(what) {
+  if (!hasNativeSubtle()) {
+    throw new Error(`${what} needs the browser's own WebCrypto (an https page): without it the device key could be read out`);
+  }
+  return globalThis.crypto.subtle;
+}
+
+function checkName(name) {
+  if (typeof name !== 'string' || !name) throw new Error('Device keys need a name');
+}
+
+/**
+ * Keep a key pair on this device with no password (spec §7.4). The pair must have its post-quantum
+ * private keys. `options.store` replaces IndexedDB with any store of { get, set, del } that keeps
+ * values as IndexedDB does (structured clone).
+ */
+export async function saveDeviceKeys(name, keys, options = {}) {
+  checkName(name);
+  const subtle = deviceSubtle('saveDeviceKeys');
+  // §7.7
+  if (!keys || typeof keys !== 'object' || !['priv', 'qpriv', 'kpriv'].every((k) => typeof keys[k] === 'string' && keys[k])) {
+    throw new Error('saveDeviceKeys needs a key pair with its post-quantum private keys (priv, qpriv, kpriv)');
+  }
+  const key = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+  const ct = await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: deviceContext(name) }, key, TEXT_ENCODER.encode(JSON.stringify(keys)));
+  const record = { v: DEVICE_RECORD_VERSION, kind: 'device', key, iv: bufToB64Url(iv), ct: bufToB64Url(ct) };
+  await (options.store ?? IDB).set(name, record);
+}
+
+/** The key pair saveDeviceKeys kept under `name`, or undefined if there is none (spec §7.8). */
+export async function loadDeviceKeys(name, options = {}) {
+  checkName(name);
+  const subtle = deviceSubtle('loadDeviceKeys');
+  const stored = await (options.store ?? IDB).get(name);
+  if (stored === undefined) return undefined;
+  if (!isDeviceRecord(stored) || stored.v !== DEVICE_RECORD_VERSION) {
+    throw new Error(`"${name}" does not hold device keys`);
+  }
+  const { key } = stored;
+  const usable = typeof CryptoKey !== 'undefined' && key instanceof CryptoKey && key.type === 'secret'
+    && key.extractable === false && key.algorithm?.name === 'AES-GCM' && key.algorithm?.length === 256
+    && key.usages.includes('decrypt');
+  if (!usable) throw new Error(`"${name}" holds device keys with an unusable device key`);
+  let plain;
+  try {
+    const iv = b64UrlToBuf(stored.iv);
+    if (iv.length !== 12) throw new Error('bad iv');
+    plain = await subtle.decrypt({ name: 'AES-GCM', iv, additionalData: deviceContext(name) }, key, b64UrlToBuf(stored.ct));
+  } catch {
+    throw new Error(`The device keys under "${name}" do not open`);
+  }
+  return JSON.parse(TEXT_DECODER.decode(plain));
 }
 
 // Session storage for UnSEA key pairs (browser only), like Gun's SEA
