@@ -1,6 +1,6 @@
 # UnSea specification
 
-**Revision:** 1 (describes unsea 3.1.x)
+**Revision:** 2 (describes unsea 3.2.x)
 **Status:** normative for UnSea and for every implementation that must read or write its formats
 **Vectors:** [`vectors.json`](vectors.json), checked by `test/vectors.test.js`
 
@@ -9,6 +9,9 @@ not normative.
 
 ## Changelog
 
+- **Revision 2:** device keys (§7.4–§7.9): a key pair kept on a device with no password, sealed by a
+  WebCrypto AES key the page cannot read out. Nothing earlier changes; data made with revision 1 opens
+  as before.
 - **Revision 1:** first written; describes the formats unsea 3.1.x writes and reads. Post-quantum keys
   are a requirement for everything new (§0).
 
@@ -207,6 +210,40 @@ supplied.
 exports). Importing MUST refuse anything that isn't exactly a P-256 key, and MUST refuse a JWK or PEM
 whose public key doesn't match its private key. *Vectors:* `export`.
 
+7.4 **Device keys.** A key pair MAY be kept on a device with no password, sealed by a **device key**:
+an AES-256-GCM key made with the platform's own WebCrypto as not extractable (`extractable: false`, usages
+`encrypt` and `decrypt`). The device key is stored as a `CryptoKey` object beside what it seals, in
+IndexedDB under the caller's name (`saveDeviceKeys` / `loadDeviceKeys`; `clearKeys` removes it).
+
+7.5 **The stored record** is the object
+
+    { v: 1, kind: "device", key: <the CryptoKey>, iv: "<12 bytes>", ct: "<ciphertext>" }
+
+where `ct` is AES-GCM under `key`, with `iv` (12 random bytes, new for every save) and additional data
+the UTF-8 string `unsea/v1/device-keys|<name>`, of the UTF-8 JSON of the key pair. `iv` and `ct` are
+base64url (§1.1). Because the name is in the additional data, a record copied under another name does
+not open.
+
+7.6 Saving MUST refuse, and loading MUST refuse, where the platform has no WebCrypto of its own (§8):
+UnSea's own AES-GCM cannot make a key that the page cannot read out, and storing its key would write the
+key's bytes beside what it seals. An implementation MUST NOT fall back to unencrypted or password
+storage instead.
+
+7.7 Saving MUST refuse a key pair that lacks any of `priv`, `qpriv` or `kpriv` (§0.1).
+
+7.8 Loading MUST refuse a record that is not as in §7.5 (another `v` or `kind`, a `key` that is not a
+non-extractable AES-GCM `CryptoKey`), or that does not open. `loadKeys` (§7.2) MUST refuse a device
+record rather than read it as an unencrypted one.
+
+7.9 *Note (what a device key protects, and what it doesn't):* a device key is what a page can have
+when its user enters no password and holds no passkey. It keeps the private keys out of the stored
+record's plain text, and the page itself can never export the device key. It does **not** protect them
+from code running on the page, which can load the pair as the page does. On disk, the WebCrypto
+specification lets a browser store a non-extractable key's bytes as they are, so a copy of the browser's
+files may reveal it; Safari (WebKit) wraps stored keys with a master key it keeps in the Keychain, which
+other browsers are not known to do. The pair is lost if the browser clears the site's storage; Safari does
+so after 7 days of use without visiting the site, except for a web app added to the Home Screen.
+
 ## 8. Without WebCrypto
 
 8.1 Where `crypto.subtle` is missing (a page served over plain http), UnSea MUST use its own
@@ -220,6 +257,9 @@ than use a weaker source.
 
 `spec/vectors.json`, made by `scripts/make-vectors.mjs` and checked by `test/vectors.test.js`, with and
 without WebCrypto. They cover §1.3, §2.3, §2.4, §3.2–3.4, §4.2–4.5, §5.1–5.3, §6.2–6.4 and §7.3.
+
+Device keys (§7.4–§7.8) have no vectors: a record holds a `CryptoKey`, which exists only on the device
+that made it. `test/device-keys.test.js` holds those sections.
 
 A vector MUST NOT be changed or removed: data made with it may exist. A format change adds vectors
 (re-run the script, which keeps the existing ones), and every old vector must keep passing.

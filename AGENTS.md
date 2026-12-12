@@ -7,7 +7,7 @@ to every app's data.
 
 ## The spec
 
-[`spec/unsea.md`](spec/unsea.md), revision 1, with its test vectors in [`spec/vectors.json`](spec/vectors.json)
+[`spec/unsea.md`](spec/unsea.md), revision 2, with its test vectors in [`spec/vectors.json`](spec/vectors.json)
 (checked by `test/vectors.test.js`, with and without WebCrypto). Chapters: 0 post-quantum is required,
 1 encodings, 2 key pairs, 3 signatures, 4 sealing, 5 password encryption, 6 proof of work, 7 keys at
 rest, 8 without WebCrypto, 9 test vectors.
